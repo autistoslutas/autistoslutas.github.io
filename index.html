@@ -1,5 +1,3 @@
-autistoslutas.html
-100%
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -57,7 +55,8 @@ autistoslutas.html
   </div>
 
 <script>
-const ROOM_ID = 'autistos-torneio-2-hub';
+const ROOM_ID = new URLSearchParams(location.search).get('room') || 'autistos-torneio-2-hub';
+let retryTimer = null;
 let p1 = 'HENRIQUE', p2 = 'OTÁVIO';
 let hp1 = 100, hp2 = 100, turn = 1;
 
@@ -109,21 +108,31 @@ function act(type) {
   updateUI();
 }
 
-const peer = new Peer();
-peer.on('open', () => {
-  const conn = peer.connect(ROOM_ID);
-  conn.on('open', () => {
-    document.getElementById('p2p-status').textContent = '🟢 Sincronizado ao vivo com o Admin';
+function retry(peer, el, text) {
+  if (retryTimer) return;
+  document.getElementById(el).textContent = text;
+  retryTimer = setTimeout(() => { retryTimer = null; peer.destroy(); connect(); }, 3000);
+}
+
+function connect() {
+  const peer = new Peer();
+  peer.on('error', () => retry(peer, 'p2p-status', '🟡 Admin offline (tentando de novo). Funciona offline.'));
+  peer.on('open', () => {
+    const conn = peer.connect(ROOM_ID);
+      conn.on('close', () => retry(peer, 'p2p-status', '🔴 Admin desconectado. Reconectando...'));
+    conn.on('open', () => {
+      document.getElementById('p2p-status').textContent = '🟢 Sincronizado ao vivo com o Admin';
+    });
+    conn.on('data', data => {
+      if (data.type === 'arena' && data.fight) {
+        setFight(data.fight.a, data.fight.b);
+      } else if (data.type === 'state' && data.payload.activeFight) {
+        setFight(data.payload.activeFight.a, data.payload.activeFight.b);
+      }
+    });
   });
-  conn.on('data', data => {
-    if (data.type === 'arena' && data.fight) {
-      setFight(data.fight.a, data.fight.b);
-    } else if (data.type === 'state' && data.payload.activeFight) {
-      setFight(data.payload.activeFight.a, data.payload.activeFight.b);
-    }
-  });
-});
+}
+connect();
 </script>
 </body>
 </html>
-Exibindo autistoslutas.html…
