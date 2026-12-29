@@ -2,136 +2,166 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Arena Deltarune — Torneio 2 AA</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arena — Autistos Adventure 2 · T3</title>
 <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 <style>
-  * { box-sizing: border-box; }
-  body { background: #000; color: #fff; font-family: 'Courier New', Courier, monospace; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
-  .top-info { font-size: 13px; color: #94a3b8; margin-bottom: 14px; text-align: center; }
-  .hud { display: flex; justify-content: space-between; width: 680px; max-width: 96vw; gap: 12px; margin-bottom: 16px; }
-  .fighter { border: 3px solid #fff; padding: 12px; width: 50%; background: #090909; }
-  .fighter.active { border-color: #facc15; box-shadow: 0 0 12px rgba(250,204,21,0.4); }
-  .hp-bar { background: #7f1d1d; height: 16px; margin-top: 8px; border: 2px solid #fff; }
-  .hp-fill { background: #facc15; height: 100%; width: 100%; transition: width 0.25s; }
-  .box { border: 4px solid #fff; width: 680px; max-width: 96vw; padding: 22px; min-height: 110px; font-size: clamp(16px, 2.5vw, 20px); margin-bottom: 18px; line-height: 1.4; }
-  .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 680px; max-width: 96vw; }
-  button { background: #000; color: #ff9d00; border: 3px solid #ff9d00; padding: 14px 8px; font-family: inherit; font-size: clamp(13px, 2vw, 16px); font-weight: bold; cursor: pointer; transition: 0.1s; }
-  button:hover { background: #ff9d00; color: #000; }
-  .selector { margin-top: 18px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-  .selector button { border-color: #475569; color: #cbd5e1; padding: 8px 12px; font-size: 13px; }
-  .selector button:hover { background: #475569; color: #fff; }
-  @media (max-width: 560px) { .actions { grid-template-columns: repeat(2, 1fr); } }
+*{box-sizing:border-box}
+body{margin:0;padding:14px;background:#000;color:#fff;font-family:"Courier New",monospace}
+main{max-width:680px;margin:auto;display:grid;gap:12px}
+#status,#phase{text-align:center;font-size:13px;color:#bbb}
+.hud{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fighter{border:3px solid #fff;padding:10px;overflow-wrap:anywhere}
+.fighter.turn{border-color:#ff0;color:#ff0}
+.bar{height:16px;background:#900;border:2px solid #fff;margin:6px 0}
+.bar div{height:100%;background:#ff0;width:0;transition:width .3s}
+.box{border:4px solid #fff;padding:16px;min-height:100px;font-size:18px;white-space:pre-wrap}
+canvas{display:block;margin:auto;border:4px solid #fff;width:min(100%,300px);touch-action:none}
+.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+button,select{font:bold 15px "Courier New",monospace;background:#000;color:#ff9d00;border:3px solid #ff9d00;padding:12px 4px}
+button:disabled{color:#666;border-color:#444}
+#fx{position:fixed;inset:0;display:grid;place-items:center;font-size:clamp(28px,8vw,64px);font-weight:bold;color:#ff0;text-align:center;background:#000c;pointer-events:none}
+[hidden]{display:none!important}
+.glitch{animation:g .15s steps(2) 6}
+@keyframes g{50%{transform:translate(9px,-5px);filter:invert(1)}}
+@media(max-width:520px){.actions{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:reduce){.glitch{animation:none}}
 </style>
 </head>
 <body>
-  <div class="top-info" id="p2p-status">Conectando ao Admin P2P (opcional — funciona offline também)...</div>
-
-  <div class="hud">
-    <div class="fighter active" id="card1">
-      <div><strong id="p1-name">HENRIQUE</strong> — HP <span id="p1-hp">100</span>/100</div>
-      <div class="hp-bar"><div class="hp-fill" id="p1-bar"></div></div>
-    </div>
-    <div class="fighter" id="card2">
-      <div><strong id="p2-name">OTÁVIO</strong> — HP <span id="p2-hp">100</span>/100</div>
-      <div class="hp-bar"><div class="hp-fill" id="p2-bar"></div></div>
-    </div>
-  </div>
-
-  <div class="box" id="dialog">* A batalha começou! Escolha uma ação.</div>
-
+<main>
+  <div id="status">🟡 Conectando...</div>
+  <div id="phase"></div>
+  <div class="hud" id="hud"></div>
+  <div class="box" id="dialog"></div>
+  <canvas id="cv" width="300" height="200" hidden></canvas>
+  <label>Jogar como: <select id="side"><option value="-1">Apenas espectador</option></select></label>
   <div class="actions">
-    <button onclick="act('FIGHT')">⚔️ LUTAR</button>
-    <button onclick="act('ACT')">✨ AGIR</button>
-    <button onclick="act('ITEM')">🥤 ITEM (Pepsi)</button>
-    <button onclick="act('MERCY')">🕊️ POUPAR</button>
+    <button data-a="FIGHT">⚔️ LUTAR</button><button data-a="ACT">✨ AGIR</button>
+    <button data-a="ITEM">🥤 PEPSI</button><button data-a="MERCY">🕊️ POUPAR</button>
   </div>
-
-  <div class="selector">
-    <button onclick="setFight('Pedrin', 'Kasane Teto')">Pedrin vs Kasane Teto</button>
-    <button onclick="setFight('Steve', 'Knuckles')">Steve vs Knuckles</button>
-    <button onclick="setFight('Henrique', 'Otávio')">Henrique vs Otávio</button>
-    <button onclick="setFight('Pedro 2', 'Susie')">Pedro 2 vs Susie</button>
-  </div>
-
+</main>
+<div id="fx" hidden></div>
 <script>
-const ROOM_ID = new URLSearchParams(location.search).get('room') || 'autistos-torneio-2-hub';
-let retryTimer = null;
-let p1 = 'HENRIQUE', p2 = 'OTÁVIO';
-let hp1 = 100, hp2 = 100, turn = 1;
+const ROOM_ID=new URLSearchParams(location.search).get('room')||'autistosadventure-migph';
+const $=id=>document.getElementById(id);
+let peer=null,conn=null,timer=null,last=0,online=false,F=null,side=-1,sent=false,seq=null,fxSeq=null,boxSeq=null;
 
-function setFight(a, b) {
-  p1 = a.toUpperCase();
-  p2 = b.toUpperCase();
-  hp1 = 100; hp2 = 100; turn = 1;
-  document.getElementById('p1-name').textContent = p1;
-  document.getElementById('p2-name').textContent = p2;
-  document.getElementById('dialog').textContent = `* ${p1} vs ${p2}! A batalha começou.`;
-  updateUI();
-}
-
-function updateUI() {
-  document.getElementById('p1-hp').textContent = hp1;
-  document.getElementById('p2-hp').textContent = hp2;
-  document.getElementById('p1-bar').style.width = hp1 + '%';
-  document.getElementById('p2-bar').style.width = hp2 + '%';
-  document.getElementById('card1').classList.toggle('active', turn === 1 && hp1 > 0 && hp2 > 0);
-  document.getElementById('card2').classList.toggle('active', turn === 2 && hp1 > 0 && hp2 > 0);
-}
-
-function act(type) {
-  const dlg = document.getElementById('dialog');
-  if (hp1 <= 0 || hp2 <= 0) {
-    hp1 = 100; hp2 = 100; turn = 1;
-    dlg.textContent = '* Luta reiniciada!';
-    updateUI();
-    return;
-  }
-  const atk = turn === 1 ? p1 : p2;
-  if (type === 'FIGHT') {
-    const dmg = Math.floor(Math.random() * 26) + 10;
-    if (turn === 1) hp2 = Math.max(0, hp2 - dmg);
-    else hp1 = Math.max(0, hp1 - dmg);
-    dlg.textContent = `* ${atk} atacou e causou ${dmg} de dano!`;
-  } else if (type === 'ACT') {
-    dlg.textContent = `* ${atk} carregou AURA máxima!`;
-  } else if (type === 'ITEM') {
-    if (turn === 1) hp1 = Math.min(100, hp1 + 20);
-    else hp2 = Math.min(100, hp2 + 20);
-    dlg.textContent = `* ${atk} tomou uma Pepsi e recuperou 20 HP!`;
-  } else if (type === 'MERCY') {
-    dlg.textContent = `* ${atk} tentou poupar o adversário... mas o torneio não deixa!`;
-  }
-  if (hp1 === 0) dlg.textContent += ` * ${p2} VENCEU!`;
-  if (hp2 === 0) dlg.textContent += ` * ${p1} VENCEU!`;
-  turn = turn === 1 ? 2 : 1;
-  updateUI();
-}
-
-function retry(peer, el, text) {
-  if (retryTimer) return;
-  document.getElementById(el).textContent = text;
-  retryTimer = setTimeout(() => { retryTimer = null; peer.destroy(); connect(); }, 3000);
-}
-
-function connect() {
-  const peer = new Peer();
-  peer.on('error', () => retry(peer, 'p2p-status', '🟡 Admin offline (tentando de novo). Funciona offline.'));
-  peer.on('open', () => {
-    const conn = peer.connect(ROOM_ID);
-      conn.on('close', () => retry(peer, 'p2p-status', '🔴 Admin desconectado. Reconectando...'));
-    conn.on('open', () => {
-      document.getElementById('p2p-status').textContent = '🟢 Sincronizado ao vivo com o Admin';
+function connect(){
+  clearTimeout(timer); timer=null;
+  const old=peer; peer=null; conn=null;
+  if(old) old.destroy();
+  if(!window.Peer){$('status').textContent='🔴 PeerJS bloqueado ou sem internet';render();return}
+  const p=peer=new Peer();
+  last=Date.now();
+  p.on('open',()=>{
+    const c=conn=p.connect(ROOM_ID,{reliable:true});
+    c.on('data',d=>{
+      if(p!==peer)return;
+      last=Date.now();
+      if(!online){online=true;$('status').textContent='🟢 Sincronizado com Admin';render()}
+      if(d.type==='arena') apply(d.fight);
     });
-    conn.on('data', data => {
-      if (data.type === 'arena' && data.fight) {
-        setFight(data.fight.a, data.fight.b);
-      } else if (data.type === 'state' && data.payload.activeFight) {
-        setFight(data.payload.activeFight.a, data.payload.activeFight.b);
-      }
-    });
+    c.on('close',()=>{if(p===peer)lost()});
   });
+  p.on('error',()=>{if(p===peer)lost()});
+  render();
 }
+function lost(){
+  online=false; box.on=false; $('cv').hidden=true;
+  $('status').textContent='🔴 Desconectado / aguardando Admin';
+  render();
+  if(!timer) timer=setTimeout(connect,3000);
+}
+setInterval(()=>{if(!timer&&Date.now()-last>12000)lost()},3000);
+
+function apply(f){
+  const changed=!F||!f||F.a!==f.a||F.b!==f.b;
+  F=f;
+  if(changed){
+    side=-1; sent=false;
+    const s=$('side'); s.length=1;
+    if(f)[f.a,f.b].forEach((n,i)=>s.add(new Option(n,i)));
+  }
+  if(f){
+    if(f.seq!==seq){seq=f.seq;sent=false}
+    if(f.fx&&f.fx.seq!==fxSeq){fxSeq=f.fx.seq;if(Date.now()-fxSeq<8000)effect(f.fx.name)}
+    if(f.box&&f.box.seq!==boxSeq){boxSeq=f.box.seq;if(Date.now()-boxSeq<8000)startBox(f.box.side)}
+  }
+  render();
+}
+function render(){
+  const hud=$('hud'); hud.textContent='';
+  if(F)[F.a,F.b].forEach((n,i)=>{
+    const d=document.createElement('div');
+    d.className='fighter'+(F.turn===i&&!F.winner?' turn':'');
+    d.innerHTML='<b></b><div class="bar"><div></div></div><span></span>';
+    d.querySelector('b').textContent=(F.turn===i?'❤ ':'')+n;
+    d.querySelector('.bar div').style.width=100*F.hp[i]/F.max+'%';
+    d.querySelector('span').textContent=`HP ${F.hp[i]}/${F.max}`;
+    hud.append(d);
+  });
+  $('phase').textContent=F?`${F.phase}${F.locked?' · comandos travados (espectador)':''}`:'';
+  let t=`* Aguardando comando do Admin (${ROOM_ID})`;
+  if(online&&F) t=F.winner?`* ${F.winner} VENCEU!`:F.log+(sent?'\n* Pedido enviado. Aguardando o Admin...':'');
+  $('dialog').textContent=t;
+  const ok=online&&F&&!F.locked&&!F.winner&&!sent&&side===F.turn;
+  document.querySelectorAll('[data-a]').forEach(b=>b.disabled=!ok);
+}
+function request(action,extra){
+  if(!online||!conn||!conn.open||!F||F.locked||F.winner||side<0)return;
+  conn.send({type:'action',action,side,id:F.id,...extra});
+}
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
+  if(side!==F.turn)return;
+  request(b.dataset.a); sent=true; render();
+});
+$('side').onchange=e=>{side=+e.target.value;sent=false;render()};
+
+function effect(name){
+  $('fx').textContent=name; $('fx').hidden=false;
+  if(/Alt|Sonic|AM|Hazard/.test(name)){document.body.classList.remove('glitch');void document.body.offsetWidth;document.body.classList.add('glitch')}
+  setTimeout(()=>$('fx').hidden=true,1300);
+}
+
+const cv=$('cv'),cx=cv.getContext('2d'),keys={},box={on:false};
+function startBox(target){
+  Object.assign(box,{on:true,target,x:150,y:100,shots:[],hits:0,inv:0,t:0});
+  cv.hidden=false; cv.scrollIntoView({block:'nearest'});
+  requestAnimationFrame(loop);
+}
+function loop(){
+  if(!box.on)return;
+  const mine=side===box.target;
+  if(++box.t%14===0){
+    const x=Math.random()*300;
+    box.shots.push({x,y:0,vx:(box.x-x)/90,vy:2.2});
+  }
+  if(mine){
+    box.x=Math.max(6,Math.min(294,box.x+3*((keys.ArrowRight||0)-(keys.ArrowLeft||0))));
+    box.y=Math.max(6,Math.min(194,box.y+3*((keys.ArrowDown||0)-(keys.ArrowUp||0))));
+  }
+  cx.clearRect(0,0,300,200);
+  cx.fillStyle='#fff';
+  box.shots.forEach(s=>{
+    s.x+=s.vx; s.y+=s.vy; cx.fillRect(s.x-4,s.y-4,8,8);
+    if(mine&&box.t>box.inv&&Math.hypot(s.x-box.x,s.y-box.y)<9){box.hits++;box.inv=box.t+45}
+  });
+  if(mine){cx.fillStyle=box.t<box.inv?'#700':'#f00';cx.font='18px serif';cx.fillText('❤',box.x-8,box.y+6)}
+  cx.fillStyle='#ff0';cx.font='13px monospace';
+  cx.fillText(mine?`Desvie! Acertos: ${box.hits}`:'Assistindo o desvio',8,16);
+  if(box.t<360) return requestAnimationFrame(loop);
+  box.on=false; cv.hidden=true;
+  if(mine) request('DODGE',{hits:box.hits});
+}
+addEventListener('keydown',e=>{if(e.key.startsWith('Arrow')&&box.on){keys[e.key]=1;e.preventDefault()}});
+addEventListener('keyup',e=>keys[e.key]=0);
+function drag(e){
+  if(!box.on||side!==box.target||!(e.buttons||e.type==='pointerdown'))return;
+  const r=cv.getBoundingClientRect();
+  box.x=(e.clientX-r.left)*300/r.width; box.y=(e.clientY-r.top)*200/r.height;
+}
+cv.onpointerdown=cv.onpointermove=drag;
 connect();
 </script>
 </body>
