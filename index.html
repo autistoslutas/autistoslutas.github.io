@@ -35,7 +35,6 @@ button:disabled{color:#666;border-color:#444}
   <div class="hud" id="hud"></div>
   <div class="box" id="dialog"></div>
   <canvas id="cv" width="300" height="200" hidden></canvas>
-  <label>Jogar como: <select id="side"><option value="-1">Apenas espectador</option></select></label>
   <div class="actions">
     <button data-a="FIGHT">⚔️ LUTAR</button><button data-a="ACT">✨ AGIR</button>
     <button data-a="ITEM">🥤 PEPSI</button><button data-a="MERCY">🕊️ POUPAR</button>
@@ -45,7 +44,8 @@ button:disabled{color:#666;border-color:#444}
 <script>
 const ROOM_ID=new URLSearchParams(location.search).get('room')||'autistosadventure-migph';
 const $=id=>document.getElementById(id);
-let peer=null,conn=null,timer=null,last=0,online=false,F=null,side=-1,sent=false,seq=null,fxSeq=null,boxSeq=null;
+const side=['1','2'].indexOf(new URLSearchParams(location.search).get('lutador'));
+let peer=null,conn=null,timer=null,last=0,online=false,F=null,sent=false,seq=null,fxSeq=null,boxSeq=null;
 
 function connect(){
   clearTimeout(timer); timer=null;
@@ -77,12 +77,8 @@ setInterval(()=>{if(!timer&&Date.now()-last>12000)lost()},3000);
 
 function apply(f){
   const changed=!F||!f||F.a!==f.a||F.b!==f.b;
+  if(changed) sent=false;
   F=f;
-  if(changed){
-    side=-1; sent=false;
-    const s=$('side'); s.length=1;
-    if(f)[f.a,f.b].forEach((n,i)=>s.add(new Option(n,i)));
-  }
   if(f){
     if(f.seq!==seq){seq=f.seq;sent=false}
     if(f.fx&&f.fx.seq!==fxSeq){fxSeq=f.fx.seq;if(Date.now()-fxSeq<8000)effect(f.fx.name)}
@@ -101,9 +97,9 @@ function render(){
     d.querySelector('span').textContent=`HP ${F.hp[i]}/${F.max}`;
     hud.append(d);
   });
-  $('phase').textContent=F?`${F.phase}${F.locked?' · comandos travados (espectador)':''}`:'';
+  $('phase').textContent=F?`${F.phase}${F.locked?' · modo espectador':side<0?' · você é espectador':' · você controla '+[F.a,F.b][side]}`:'';
   let t=`* Aguardando comando do Admin (${ROOM_ID})`;
-  if(online&&F) t=F.winner?`* ${F.winner} VENCEU!`:F.log+(sent?'\n* Pedido enviado. Aguardando o Admin...':'');
+  if(online&&F) t=F.winner?`* ${F.winner} VENCEU!`:F.log+(F.locked?`\n* Aguardando comando do Admin (${ROOM_ID})`:sent?'\n* Pedido enviado. Aguardando o Admin...':'');
   $('dialog').textContent=t;
   const ok=online&&F&&!F.locked&&!F.winner&&!sent&&side===F.turn;
   document.querySelectorAll('[data-a]').forEach(b=>b.disabled=!ok);
@@ -116,7 +112,6 @@ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
   if(side!==F.turn)return;
   request(b.dataset.a); sent=true; render();
 });
-$('side').onchange=e=>{side=+e.target.value;sent=false;render()};
 
 function effect(name){
   $('fx').textContent=name; $('fx').hidden=false;
