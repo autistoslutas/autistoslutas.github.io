@@ -26,6 +26,9 @@ button:disabled{color:#666;border-color:#444}
 @keyframes g{50%{transform:translate(9px,-5px);filter:invert(1)}}
 @media(max-width:520px){.actions{grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:reduce){.glitch{animation:none}}
+#modal{position:fixed;inset:0;background:#000e;display:grid;place-items:center;padding:20px;z-index:5}
+#modal div{border:4px solid #fff;padding:18px;display:grid;gap:10px;width:min(100%,340px)}
+input{font:16px "Courier New",monospace;background:#000;color:#fff;border:3px solid #fff;padding:10px}
 </style>
 </head>
 <body>
@@ -35,16 +38,22 @@ button:disabled{color:#666;border-color:#444}
   <div class="hud" id="hud"></div>
   <div class="box" id="dialog"></div>
   <canvas id="cv" width="300" height="200" hidden></canvas>
+  <button id="rename">✏️ Trocar nome</button>
   <div class="actions">
     <button data-a="FIGHT">⚔️ LUTAR</button><button data-a="ACT">✨ AGIR</button>
     <button data-a="ITEM">🥤 PEPSI</button><button data-a="MERCY">🕊️ POUPAR</button>
   </div>
 </main>
 <div id="fx" hidden></div>
+<div id="modal"><div><label for="nick">Seu nome</label><input id="nick" maxlength="20"><button id="ok">Entrar</button></div></div>
 <script>
 const ROOM_ID=new URLSearchParams(location.search).get('room')||'autistosadventure-migph';
 const $=id=>document.getElementById(id);
-const side=['1','2'].indexOf(new URLSearchParams(location.search).get('lutador'));
+let side=-1, name='', pid=Math.random().toString(36).slice(2)+Date.now().toString(36);
+try{
+  pid=sessionStorage.getItem('aa_pid')||pid; sessionStorage.setItem('aa_pid',pid);
+  $('nick').value=localStorage.getItem('aa_nome')||'';
+}catch(e){}
 let peer=null,conn=null,timer=null,last=0,online=false,F=null,sent=false,seq=null,fxSeq=null,boxSeq=null;
 
 function connect(){
@@ -56,11 +65,13 @@ function connect(){
   last=Date.now();
   p.on('open',()=>{
     const c=conn=p.connect(ROOM_ID,{reliable:true});
+    c.on('open',hello);
     c.on('data',d=>{
       if(p!==peer)return;
       last=Date.now();
       if(!online){online=true;$('status').textContent='🟢 Sincronizado com Admin';render()}
       if(d.type==='arena') apply(d.fight);
+      if(d.type==='role'&&d.slot!==side){side=d.slot;sent=false;render()}
     });
     c.on('close',()=>{if(p===peer)lost()});
   });
@@ -68,11 +79,22 @@ function connect(){
   render();
 }
 function lost(){
-  online=false; box.on=false; $('cv').hidden=true;
+  online=false; side=-1; box.on=false; $('cv').hidden=true;
   $('status').textContent='🔴 Desconectado / aguardando Admin';
   render();
   if(!timer) timer=setTimeout(connect,3000);
 }
+function hello(){if(name&&conn&&conn.open) conn.send({type:'hello',pid,name})}
+function enter(){
+  name=$('nick').value.trim().slice(0,20);
+  if(!name) return $('nick').focus();
+  try{localStorage.setItem('aa_nome',name)}catch(e){}
+  $('modal').hidden=true; hello(); render();
+}
+$('ok').onclick=enter;
+$('nick').onkeydown=e=>{if(e.key==='Enter')enter()};
+$('rename').onclick=()=>{$('modal').hidden=false;$('nick').focus()};
+setInterval(()=>{if(conn&&conn.open)conn.send({type:'ping'})},4000);
 setInterval(()=>{if(!timer&&Date.now()-last>12000)lost()},3000);
 
 function apply(f){
@@ -92,14 +114,15 @@ function render(){
     const d=document.createElement('div');
     d.className='fighter'+(F.turn===i&&!F.winner?' turn':'');
     d.innerHTML='<b></b><div class="bar"><div></div></div><span></span>';
-    d.querySelector('b').textContent=(F.turn===i?'❤ ':'')+n;
+    d.querySelector('b').textContent=(F.turn===i?'❤ ':'')+n+(F.players&&F.players[i]?` (${F.players[i]})`:'');
     d.querySelector('.bar div').style.width=100*F.hp[i]/F.max+'%';
     d.querySelector('span').textContent=`HP ${F.hp[i]}/${F.max}`;
     hud.append(d);
   });
-  $('phase').textContent=F?`${F.phase}${F.locked?' · modo espectador':side<0?' · você é espectador':' · você controla '+[F.a,F.b][side]}`:'';
+  $('phase').textContent=F?`${F.phase}${F.locked?' · modo espectador':side<0?` · ${name}: spectator`:` · ${name}: fighter (${[F.a,F.b][side]})`}`:'';
   let t=`* Aguardando comando do Admin (${ROOM_ID})`;
   if(online&&F) t=F.winner?`* ${F.winner} VENCEU!`:F.log+(F.locked?`\n* Aguardando comando do Admin (${ROOM_ID})`:sent?'\n* Pedido enviado. Aguardando o Admin...':'');
+  if(online&&side<0) t+='\n* Você é espectador. Aguardando atribuição do Admin.';
   $('dialog').textContent=t;
   const ok=online&&F&&!F.locked&&!F.winner&&!sent&&side===F.turn;
   document.querySelectorAll('[data-a]').forEach(b=>b.disabled=!ok);
