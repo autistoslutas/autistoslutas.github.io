@@ -2,185 +2,953 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Arena — Autistos Adventure 2 · T3</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<title>Arena — Autistos Adventure 2 · Temporada 3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 <style>
-*{box-sizing:border-box}
-body{margin:0;padding:14px;background:#000;color:#fff;font-family:"Courier New",monospace}
-main{max-width:680px;margin:auto;display:grid;gap:12px}
-#status,#phase{text-align:center;font-size:13px;color:#bbb}
-.hud{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.fighter{border:3px solid #fff;padding:10px;overflow-wrap:anywhere}
-.fighter.turn{border-color:#ff0;color:#ff0}
-.bar{height:16px;background:#900;border:2px solid #fff;margin:6px 0}
-.bar div{height:100%;background:#ff0;width:0;transition:width .3s}
-.box{border:4px solid #fff;padding:16px;min-height:100px;font-size:18px;white-space:pre-wrap}
-canvas{display:block;margin:auto;border:4px solid #fff;width:min(100%,300px);touch-action:none}
-.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-button,select{font:bold 15px "Courier New",monospace;background:#000;color:#ff9d00;border:3px solid #ff9d00;padding:12px 4px}
-button:disabled{color:#666;border-color:#444}
-#fx{position:fixed;inset:0;display:grid;place-items:center;font-size:clamp(28px,8vw,64px);font-weight:bold;color:#ff0;text-align:center;background:#000c;pointer-events:none}
-[hidden]{display:none!important}
-.glitch{animation:g .15s steps(2) 6}
-@keyframes g{50%{transform:translate(9px,-5px);filter:invert(1)}}
-@media(max-width:520px){.actions{grid-template-columns:1fr 1fr}}
-@media(prefers-reduced-motion:reduce){.glitch{animation:none}}
-#modal{position:fixed;inset:0;background:#000e;display:grid;place-items:center;padding:20px;z-index:5}
-#modal div{border:4px solid #fff;padding:18px;display:grid;gap:10px;width:min(100%,340px)}
-input{font:16px "Courier New",monospace;background:#000;color:#fff;border:3px solid #fff;padding:10px}
+  :root {
+    --bg: #000000;
+    --bg-elevated: #0a0a0a;
+    --card: #111111;
+    --card-hover: #1a1a1a;
+    --border: #333333;
+    --border-bright: #ffffff;
+    --text: #ffffff;
+    --text-dim: #aaaaaa;
+    --gold: #ffd23f;
+    --gold-dim: #e6bd36;
+    --cyan: #00ffff;
+    --cyan-dim: #00cccc;
+    --green: #00ff88;
+    --red: #ff3355;
+    --purple: #bb88ff;
+    --orange: #ff8800;
+    --shadow: 0 0 0 1px var(--border), 0 8px 32px rgba(0,0,0,0.6);
+    --shadow-glow: 0 0 0 1px var(--border), 0 0 24px rgba(255,210,63,0.2), 0 8px 32px rgba(0,0,0,0.6);
+    --radius: 14px;
+    --radius-sm: 10px;
+    --radius-lg: 18px;
+    --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 15px; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 60% at 50% 0%, rgba(255,210,63,0.04) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 100% 100%, rgba(0,255,255,0.03) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  main {
+    flex: 1;
+    max-width: 720px;
+    width: 100%;
+    margin: 0 auto;
+    padding: clamp(16px, 3vw, 24px) clamp(12px, 2vw, 20px);
+    display: grid;
+    gap: clamp(16px, 2vw, 20px);
+  }
+
+  /* Status Bar */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: linear-gradient(135deg, var(--card) 0%, var(--bg-elevated) 100%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-family: 'Orbitron', monospace;
+    font-size: 0.85rem;
+    box-shadow: var(--shadow);
+    animation: fadeSlideDown 0.5s var(--transition);
+  }
+
+  @keyframes fadeSlideDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .status-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--text-dim);
+    transition: var(--transition);
+  }
+  .status-dot.connecting { background: var(--orange); box-shadow: 0 0 12px var(--orange); animation: pulse 1.5s ease-in-out infinite; }
+  .status-dot.synced { background: var(--green); box-shadow: 0 0 12px var(--green); }
+  .status-dot.disconnected { background: var(--red); box-shadow: 0 0 12px var(--red); animation: blink 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 20px var(--orange); } }
+  @keyframes blink { 50% { opacity: 0.4; } }
+
+  .room-badge {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.7rem;
+    color: var(--gold);
+    background: rgba(255,210,63,0.1);
+    padding: 4px 10px;
+    border-radius: 16px;
+    border: 1px solid rgba(255,210,63,0.3);
+  }
+
+  /* Phase Info */
+  .phase-info {
+    text-align: center;
+    padding: 8px 12px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-family: 'Orbitron', monospace;
+    font-size: 0.8rem;
+    color: var(--gold);
+    min-height: 28px;
+    transition: var(--transition);
+  }
+
+  /* HUD - Fighter Bars */
+  .hud {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .fighter-card {
+    background: linear-gradient(135deg, var(--card) 0%, var(--bg-elevated) 100%);
+    border: 3px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    overflow-wrap: anywhere;
+    transition: var(--transition);
+    position: relative;
+  }
+
+  .fighter-card.my-turn {
+    border-color: var(--gold);
+    box-shadow: var(--shadow-glow);
+  }
+
+  .fighter-card.opponent-turn {
+    border-color: var(--red);
+    box-shadow: 0 0 0 1px var(--red), 0 0 24px rgba(255,51,85,0.15);
+  }
+
+  .fighter-card.spectator {
+    border-color: var(--border);
+    opacity: 0.8;
+  }
+
+  .fighter-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+
+  .fighter-name {
+    font-weight: 700;
+    font-size: 1.1rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    line-height: 1.2;
+  }
+
+  .turn-indicator {
+    color: var(--gold);
+    font-family: 'Orbitron', monospace;
+    font-size: 1.3rem;
+    animation: blink 1s ease-in-out infinite;
+  }
+
+  .fighter-player {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    font-style: italic;
+    background: rgba(255,210,63,0.1);
+    padding: 2px 8px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,210,63,0.2);
+  }
+
+  .hp-bar-container {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .hp-bar {
+    flex: 1;
+    height: 20px;
+    background: #1a0a0a;
+    border: 2px solid #331111;
+    border-radius: 10px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .hp-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--red) 0%, #ff5566 50%, #ff8844 100%);
+    border-radius: 8px;
+    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+  }
+
+  .hp-bar-fill::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.1) 50%, transparent 100%);
+    background-size: 200% 100%;
+    animation: shimmer 2s linear infinite;
+  }
+
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  .hp-text {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--gold);
+    min-width: 90px;
+    text-align: right;
+  }
+
+  .fighter-role {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 0.8rem;
+    font-weight: 600;
+    font-family: 'Orbitron', monospace;
+  }
+
+  .fighter-role.fighter1 { background: rgba(0,255,255,0.15); color: var(--cyan); border: 1px solid rgba(0,255,255,0.3); }
+  .fighter-role.fighter2 { background: rgba(187,136,255,0.15); color: var(--purple); border: 1px solid rgba(187,136,255,0.3); }
+  .fighter-role.spectator { background: rgba(170,170,170,0.15); color: var(--text-dim); border: 1px solid rgba(170,170,170,0.3); }
+
+  /* Dialog Box */
+  .dialog-box {
+    background: linear-gradient(135deg, var(--card) 0%, var(--bg-elevated) 100%);
+    border: 4px solid var(--border-bright);
+    border-radius: var(--radius);
+    padding: 20px;
+    min-height: 120px;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 1rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: break-word;
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .dialog-box::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--gold), var(--cyan), var(--purple), var(--gold));
+    background-size: 200% 100%;
+    animation: gradientFlow 4s linear infinite;
+  }
+
+  @keyframes gradientFlow { to { background-position: -200% 0; } }
+
+  .dialog-text {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.05rem;
+    line-height: 1.8;
+  }
+
+  .dialog-text .system { color: var(--text-dim); font-style: italic; }
+  .dialog-text .action { color: var(--gold); font-weight: 600; }
+  .dialog-text .damage { color: var(--red); font-weight: 700; }
+  .dialog-text .heal { color: var(--green); font-weight: 700; }
+  .dialog-text .winner { color: var(--gold); font-weight: 900; font-family: 'Orbitron', monospace; font-size: 1.2em; }
+  .dialog-text .fighter-name { color: var(--cyan); font-weight: 600; }
+
+  /* Canvas for Dodge Mini-game */
+  .canvas-wrapper {
+    display: none;
+    position: relative;
+  }
+
+  .canvas-wrapper.visible { display: block; }
+
+  #gameCanvas {
+    display: block;
+    margin: 0 auto;
+    border: 4px solid var(--border-bright);
+    border-radius: var(--radius-sm);
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    touch-action: none;
+    box-shadow: var(--shadow);
+  }
+
+  .canvas-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    border-radius: var(--radius-sm);
+  }
+
+  .canvas-instructions {
+    background: rgba(0,0,0,0.9);
+    border: 2px solid var(--gold);
+    border-radius: var(--radius-sm);
+    padding: 16px 24px;
+    text-align: center;
+    color: var(--gold);
+    font-family: 'Orbitron', monospace;
+    font-size: 0.9rem;
+  }
+
+  /* Rename Button */
+  .rename-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 12px 20px;
+    background: var(--card);
+    border: 2px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 600;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: var(--transition);
+  }
+  .rename-btn:hover { border-color: var(--gold); background: var(--card-hover); }
+
+  /* Action Buttons */
+  .actions-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .action-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 18px 12px;
+    background: linear-gradient(135deg, var(--card) 0%, var(--bg-elevated) 100%);
+    border: 3px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--gold);
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: var(--transition);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .action-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    border-color: #222;
+    color: #666;
+  }
+
+  .action-btn:not(:disabled):hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+
+  .action-btn:not(:disabled):active { transform: translateY(0); }
+
+  .action-btn[data-action="FIGHT"]:not(:disabled):hover { border-color: var(--red); box-shadow: 0 0 24px rgba(255,51,85,0.3); }
+  .action-btn[data-action="ACT"]:not(:disabled):hover { border-color: var(--purple); box-shadow: 0 0 24px rgba(187,136,255,0.3); }
+  .action-btn[data-action="ITEM"]:not(:disabled):hover { border-color: var(--cyan); box-shadow: 0 0 24px rgba(0,255,255,0.3); }
+  .action-btn[data-action="MERCY"]:not(:disabled):hover { border-color: var(--green); box-shadow: 0 0 24px rgba(0,255,136,0.3); }
+
+  .action-icon { font-size: 1.5rem; line-height: 1; }
+  .action-label { font-family: 'Orbitron', monospace; font-size: 0.75rem; font-weight: 700; }
+
+  /* Screen Flash Effect */
+  #fxOverlay {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(2rem, 10vw, 5rem);
+    font-weight: 900;
+    color: var(--gold);
+    text-align: center;
+    background: rgba(0,0,0,0.85);
+    pointer-events: none;
+    z-index: 100;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.1s, visibility 0.1s;
+  }
+
+  #fxOverlay.visible { opacity: 1; visibility: visible; }
+
+  .fx-glitch { animation: fxGlitch 0.15s steps(2) 6; }
+  @keyframes fxGlitch { 50% { transform: translate(8px, -4px); filter: invert(1) hue-rotate(90deg); } }
+
+  @media (prefers-reduced-motion: reduce) { .fx-glitch { animation: none; } }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.9);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    z-index: 1000;
+    opacity: 0;
+    visibility: hidden;
+    transition: var(--transition);
+  }
+
+  .modal-overlay.visible { opacity: 1; visibility: visible; }
+
+  .modal {
+    width: 100%;
+    max-width: 380px;
+    background: linear-gradient(135deg, var(--card) 0%, var(--bg-elevated) 100%);
+    border: 3px solid var(--border-bright);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    box-shadow: var(--shadow);
+    transform: scale(0.95);
+    transition: var(--transition);
+    text-align: center;
+  }
+
+  .modal-overlay.visible .modal { transform: scale(1); }
+
+  .modal-title {
+    font-family: 'Orbitron', monospace;
+    font-weight: 900;
+    font-size: 1.5rem;
+    color: var(--gold);
+    margin-bottom: 8px;
+  }
+
+  .modal-subtitle { color: var(--text-dim); margin-bottom: 24px; font-size: 0.95rem; }
+
+  .modal-input {
+    width: 100%;
+    background: var(--bg);
+    border: 3px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.1rem;
+    text-align: center;
+    transition: var(--transition);
+  }
+
+  .modal-input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(255,210,63,0.2); }
+
+  .modal-actions { display: flex; gap: 12px; justify-content: center; margin-top: 20px; }
+
+  .modal-btn {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 14px 24px;
+    border-radius: var(--radius-sm);
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: var(--transition);
+  }
+
+  .modal-btn.primary {
+    background: linear-gradient(135deg, var(--gold) 0%, var(--gold-dim) 100%);
+    color: #17120a;
+    border-color: var(--gold);
+  }
+  .modal-btn.primary:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(255,210,63,0.4); }
+
+  .modal-btn.secondary {
+    background: var(--card);
+    color: var(--text);
+    border-color: var(--border);
+  }
+  .modal-btn.secondary:hover { border-color: var(--gold); background: var(--card-hover); }
+
+  /* Toast */
+  .toast-container { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2000; display: flex; flex-direction: column; gap: 10px; align-items: center; pointer-events: none; }
+  .toast {
+    padding: 12px 20px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-family: 'Orbitron', monospace;
+    font-size: 0.8rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: var(--shadow);
+    transform: translateY(100px);
+    opacity: 0;
+    animation: toastIn 0.3s var(--transition) forwards;
+    pointer-events: auto;
+  }
+  @keyframes toastIn { to { transform: translateY(0); opacity: 1; } }
+  .toast.success { border-left: 4px solid var(--green); color: var(--green); }
+  .toast.error { border-left: 4px solid var(--red); color: var(--red); }
+  .toast.info { border-left: 4px solid var(--cyan); color: var(--cyan); }
+  .toast.warning { border-left: 4px solid var(--gold); color: var(--gold); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* Mobile */
+  @media (max-width: 520px) {
+    .actions-grid { grid-template-columns: 1fr 1fr; }
+    .hud { grid-template-columns: 1fr; }
+    .fighter-card { padding: 14px; }
+  }
 </style>
 </head>
 <body>
 <main>
-  <div id="status">🟡 Conectando...</div>
-  <div id="phase"></div>
-  <div class="hud" id="hud"></div>
-  <div class="box" id="dialog"></div>
-  <canvas id="cv" width="300" height="200" hidden></canvas>
-  <button id="rename">✏️ Trocar nome</button>
-  <div class="actions">
-    <button data-a="FIGHT">⚔️ LUTAR</button><button data-a="ACT">✨ AGIR</button>
-    <button data-a="ITEM">🥤 PEPSI</button><button data-a="MERCY">🕊️ POUPAR</button>
+  <!-- Status Bar -->
+  <div class="status-bar" role="status" aria-live="polite">
+    <span class="status-dot connecting" id="statusDot"></span>
+    <span id="statusText">🟡 Conectando…</span>
+    <span class="room-badge" id="roomBadge">Sala: —</span>
+  </div>
+
+  <!-- Phase Info -->
+  <div class="phase-info" id="phaseInfo" aria-live="polite"></div>
+
+  <!-- HUD -->
+  <div class="hud" id="hud" role="region" aria-label="Status dos lutadores"></div>
+
+  <!-- Dialog Box -->
+  <div class="dialog-box" id="dialogBox" role="log" aria-live="polite" aria-atomic="true">
+    <div class="dialog-text" id="dialogText">
+      <span class="system">* Aguardando conexão com o Admin…</span>
+    </div>
+  </div>
+
+  <!-- Dodge Canvas -->
+  <div class="canvas-wrapper" id="canvasWrapper" aria-hidden="true">
+    <canvas id="gameCanvas" width="300" height="200"></canvas>
+    <div class="canvas-overlay">
+      <div class="canvas-instructions">
+        <div style="margin-bottom: 8px;">🛡️ FASE DE DESVIO</div>
+        <div style="font-size: 0.75rem; color: var(--text-dim); font-family: inherit;">Use setas ou toque/arraste para desviar</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rename Button -->
+  <button class="rename-btn" id="renameBtn" onclick="openRenameModal()">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+    <span>Trocar Nome</span>
+  </button>
+
+  <!-- Action Buttons -->
+  <div class="actions-grid" role="group" aria-label="Ações de combate">
+    <button class="action-btn" data-action="FIGHT" onclick="sendAction('FIGHT')" disabled>
+      <span class="action-icon">⚔️</span>
+      <span class="action-label">Lutar</span>
+    </button>
+    <button class="action-btn" data-action="ACT" onclick="sendAction('ACT')" disabled>
+      <span class="action-icon">✨</span>
+      <span class="action-label">Agir</span>
+    </button>
+    <button class="action-btn" data-action="ITEM" onclick="sendAction('ITEM')" disabled>
+      <span class="action-icon">🥤</span>
+      <span class="action-label">Pepsi</span>
+    </button>
+    <button class="action-btn" data-action="MERCY" onclick="sendAction('MERCY')" disabled>
+      <span class="action-icon">🕊️</span>
+      <span class="action-label">Poupar</span>
+    </button>
   </div>
 </main>
-<div id="fx" hidden></div>
-<div id="modal"><div><label for="nick">Seu nome</label><input id="nick" maxlength="20"><button id="ok">Entrar</button></div></div>
+
+<!-- Screen Flash Effect -->
+<div id="fxOverlay" role="status" aria-live="assertive" aria-hidden="true"></div>
+
+<!-- Rename Modal -->
+<div class="modal-overlay" id="renameModal" role="dialog" aria-modal="true" aria-labelledby="renameTitle">
+  <div class="modal">
+    <h2 class="modal-title" id="renameTitle">✏️ Definir Nome</h2>
+    <p class="modal-subtitle">Como você quer aparecer na Arena?</p>
+    <input type="text" class="modal-input" id="nickInput" maxlength="20" placeholder="Seu nome" autocomplete="off">
+    <div class="modal-actions">
+      <button class="modal-btn secondary" onclick="closeRenameModal()">Cancelar</button>
+      <button class="modal-btn primary" onclick="confirmRename()">Entrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+
 <script>
-const ROOM_ID=new URLSearchParams(location.search).get('room')||'autistosadventure-migph';
-const $=id=>document.getElementById(id);
-let side=-1, name='', pid=Math.random().toString(36).slice(2)+Date.now().toString(36);
-try{
-  pid=sessionStorage.getItem('aa_pid')||pid; sessionStorage.setItem('aa_pid',pid);
-  $('nick').value=localStorage.getItem('aa_nome')||'';
-}catch(e){}
-let peer=null,conn=null,timer=null,last=0,online=false,F=null,sent=false,seq=null,fxSeq=null,boxSeq=null;
+/* ==================== CONFIG ==================== */
+const ROOM_ID = new URLSearchParams(location.search).get('room') || 'autistosadventure-migph';
+const $ = id => document.getElementById(id);
 
-function connect(){
-  clearTimeout(timer); timer=null;
-  const old=peer; peer=null; conn=null;
-  if(old) old.destroy();
-  if(!window.Peer){$('status').textContent='🔴 PeerJS bloqueado ou sem internet';render();return}
-  const p=peer=new Peer();
-  last=Date.now();
-  p.on('open',()=>{
-    const c=conn=p.connect(ROOM_ID,{reliable:true});
-    c.on('open',hello);
-    c.on('data',d=>{
-      if(p!==peer)return;
-      last=Date.now();
-      if(!online){online=true;$('status').textContent='🟢 Sincronizado com Admin';render()}
-      if(d.type==='arena') apply(d.fight);
-      if(d.type==='role'&&d.slot!==side){side=d.slot;sent=false;render()}
+/* ==================== STATE ==================== */
+let side = -1; // -1 = spectator, 0 = fighter 1, 1 = fighter 2
+let name = '';
+let pid = '';
+let peer = null;
+let conn = null;
+let reconnectTimer = null;
+let heartbeatTimer = null;
+let lastPing = 0;
+let online = false;
+let F = null; // fight state
+let sentAction = false;
+let seq = null;
+let fxSeq = null;
+let boxSeq = null;
+
+// Canvas dodge game
+const cv = $('gameCanvas');
+const cx = cv.getContext('2d');
+const keys = {};
+let dodgeBox = { on: false, target: -1, x: 150, y: 100, shots: [], hits: 0, inv: 0, t: 0 };
+
+/* ==================== PERSISTENCE ==================== */
+try {
+  pid = sessionStorage.getItem('aa_pid') || (Math.random().toString(36).slice(2) + Date.now().toString(36));
+  sessionStorage.setItem('aa_pid', pid);
+  name = localStorage.getItem('aa_nome') || '';
+  $('nickInput').value = name;
+} catch (e) {}
+
+/* ==================== TOAST ==================== */
+function showToast(msg, type = 'info') {
+  const container = $('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.textContent = msg;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.animation = 'toastIn 0.3s var(--transition) reverse forwards';
+    setTimeout(() => toast.remove(), 300);
+  }, 3000);
+}
+
+/* ==================== SCREEN FLASH ==================== */
+function showFx(text, isGlitch = false) {
+  const fx = $('fxOverlay');
+  fx.textContent = text;
+  fx.className = 'visible' + (isGlitch ? ' fx-glitch' : '');
+  setTimeout(() => { fx.className = ''; }, 1300);
+}
+
+/* ==================== RENDER ==================== */
+function render() {
+  const hud = $('hud');
+  hud.innerHTML = '';
+
+  if (F) {
+    [F.a, F.b].forEach((n, i) => {
+      const card = document.createElement('div');
+      const isMyTurn = F.turn === i && !F.locked && !F.winner;
+      const isMySide = side === i;
+      const isOpponentTurn = F.turn === 1 - i && !F.locked && !F.winner;
+
+      let cardClass = 'fighter-card';
+      if (isMySide && isMyTurn) cardClass += ' my-turn';
+      else if (isMySide && isOpponentTurn) cardClass += ' opponent-turn';
+      else if (side < 0) cardClass += ' spectator';
+
+      card.className = cardClass;
+      card.innerHTML = `
+        <div class="fighter-header">
+          <div class="fighter-name">
+            ${isMyTurn ? '<span class="turn-indicator">►</span>' : ''}
+            ${n}${F.players && F.players[i] ? `<span class="fighter-player">(${F.players[i]})</span>` : ''}
+          </div>
+        </div>
+        <div class="hp-bar-container">
+          <div class="hp-bar"><div class="hp-bar-fill" style="width:${100 * F.hp[i] / F.max}%"></div></div>
+          <span class="hp-text">HP ${F.hp[i]}/${F.max}</span>
+        </div>
+        <div class="fighter-role ${side === i ? (i === 0 ? 'fighter1' : 'fighter2') : 'spectator'}">
+          ${side === i ? (i === 0 ? '⚔️ Lutador 1' : '⚔️ Lutador 2') : '👁️ Espectador'}
+        </div>
+      `;
+      hud.appendChild(card);
     });
-    c.on('close',()=>{if(p===peer)lost()});
-  });
-  p.on('error',()=>{if(p===peer)lost()});
-  render();
-}
-function lost(){
-  online=false; side=-1; box.on=false; $('cv').hidden=true;
-  $('status').textContent='🔴 Desconectado / aguardando Admin';
-  render();
-  if(!timer) timer=setTimeout(connect,3000);
-}
-function hello(){if(name&&conn&&conn.open) conn.send({type:'hello',pid,name})}
-function enter(){
-  name=$('nick').value.trim().slice(0,20);
-  if(!name) return $('nick').focus();
-  try{localStorage.setItem('aa_nome',name)}catch(e){}
-  $('modal').hidden=true; hello(); render();
-}
-$('ok').onclick=enter;
-$('nick').onkeydown=e=>{if(e.key==='Enter')enter()};
-$('rename').onclick=()=>{$('modal').hidden=false;$('nick').focus()};
-setInterval(()=>{if(conn&&conn.open)conn.send({type:'ping'})},4000);
-setInterval(()=>{if(!timer&&Date.now()-last>12000)lost()},3000);
+  }
 
-function apply(f){
-  const changed=!F||!f||F.a!==f.a||F.b!==f.b;
-  if(changed) sent=false;
-  F=f;
-  if(f){
-    if(f.seq!==seq){seq=f.seq;sent=false}
-    if(f.fx&&f.fx.seq!==fxSeq){fxSeq=f.fx.seq;if(Date.now()-fxSeq<8000)effect(f.fx.name)}
-    if(f.box&&f.box.seq!==boxSeq){boxSeq=f.box.seq;if(Date.now()-boxSeq<8000)startBox(f.box.side)}
+  // Phase info
+  let phaseText = '';
+  if (online && F) {
+    if (F.winner) {
+      phaseText = `🏆 ${F.winner} VENCEU!`;
+    } else {
+      phaseText = `${F.phase}${F.locked ? ' · Modo Espectador' : ''}`;
+      if (side >= 0) phaseText += ` · ${name}: ${side === F.turn ? 'Seu turno!' : 'Turno do oponente'}`;
+      else phaseText += ` · ${name}: Espectador`;
+    }
+  } else if (online) {
+    phaseText = side >= 0 ? `${name}: Aguardando luta…` : `${name}: Espectador (aguardando atribuição)`;
+  } else {
+    phaseText = 'Desconectado do Admin';
+  }
+  $('phaseInfo').textContent = phaseText;
+
+  // Dialog
+  let dialogHtml = '';
+  if (online && F) {
+    if (F.winner) {
+      dialogHtml = `<span class="winner">🏆 ${F.winner} VENCEU!</span>`;
+    } else {
+      dialogHtml = formatDialog(F.log);
+      if (F.locked) dialogHtml += `<br><span class="system">* Aguardando comando do Admin (${ROOM_ID})</span>`;
+      else if (sentAction) dialogHtml += `<br><span class="system">* Pedido enviado. Aguardando o Admin…</span>`;
+    }
+  } else if (online) {
+    dialogHtml = `<span class="system">* Aguardando luta começar (${ROOM_ID})</span>`;
+    if (side < 0) dialogHtml += `<br><span class="system">* Você é espectador. Aguardando atribuição do Admin.</span>`;
+  } else {
+    dialogHtml = `<span class="system">* Aguardando conexão com o Admin (${ROOM_ID})</span>`;
+  }
+  $('dialogText').innerHTML = dialogHtml;
+
+  // Action buttons
+  const canAct = online && F && !F.locked && !F.winner && !sentAction && side === F.turn && side >= 0;
+  $$('[data-action]').forEach(btn => {
+    btn.disabled = !canAct;
+  });
+
+  // Canvas visibility
+  $('canvasWrapper').classList.toggle('visible', dodgeBox.on);
+}
+
+function formatDialog(log) {
+  if (!log) return '<span class="system">* —</span>';
+  return log
+    .replace(/\* (.+?) atacou e causou (\d+) de dano!/g, '<span class="action">* $1 atacou</span> <span class="damage">($2 de dano)</span>!')
+    .replace(/\* (.+?) elevou a Aura\/Ego!/g, '<span class="action">* $1 elevou a Aura/Ego!</span>')
+    .replace(/\* (.+?) tomou uma Pepsi \(\+(\d+) HP\)\./g, '<span class="heal">* $1 tomou uma Pepsi (+$2 HP)</span>.')
+    .replace(/\* (.+?) tentou poupar\. O torneio não deixa\./g, '<span class="system">* $1 tentou poupar. O torneio não deixa.</span>')
+    .replace(/\* (.+?) levou (\d+) acerto\(s\): -(\d+) HP\./g, '<span class="damage">* $1 levou $2 acertos: -$3 HP</span>.')
+    .replace(/\* (.+?) vs (.+?)! A batalha começou\./g, '<span class="system">* <span class="fighter-name">$1</span> vs <span class="fighter-name">$2</span>! A batalha começou.</span>')
+    .replace(/\* (.+?) usou (.+?)! (\d+) de dano\./g, '<span class="action">* $1 usou $2!</span> <span class="damage">($3 de dano)</span>.')
+    .replace(/\* (.+)/g, '<span class="system">* $1</span>')
+    .replace(/\n/g, '<br>');
+}
+
+/* ==================== CONNECTION ==================== */
+function connect() {
+  clearTimeout(reconnectTimer); reconnectTimer = null;
+  const old = peer; peer = null; conn = null;
+  if (old) old.destroy();
+  if (!window.Peer) { setStatus('disconnected', '🔴 PeerJS bloqueado ou sem internet'); render(); return; }
+
+  const p = peer = new Peer();
+  lastPing = Date.now();
+
+  p.on('open', () => {
+    const c = conn = p.connect(ROOM_ID, { reliable: true });
+    c.on('open', hello);
+    c.on('data', d => {
+      if (p !== peer) return;
+      lastPing = Date.now();
+      if (!online) { online = true; setStatus('synced', '🟢 Sincronizado com Admin'); }
+      if (d.type === 'arena') applyFight(d.fight);
+      if (d.type === 'role' && d.slot !== side) { side = d.slot; sentAction = false; render(); }
+    });
+    c.on('close', () => { if (p === peer) lost(); });
+  });
+
+  p.on('error', () => { if (p === peer) lost(); });
+  render();
+}
+
+function hello() { if (name && conn && conn.open) conn.send({ type: 'hello', pid, name }); }
+
+function lost() {
+  online = false; side = -1; dodgeBox.on = false; cv.hidden = true;
+  setStatus('disconnected', '🔴 Desconectado / aguardando Admin');
+  render();
+  if (!reconnectTimer) reconnectTimer = setTimeout(connect, 3000);
+}
+
+function setStatus(state, text) {
+  const dot = $('statusDot');
+  const txt = $('statusText');
+  dot.className = 'status-dot ' + state;
+  txt.textContent = text;
+}
+
+function applyFight(f) {
+  const changed = !F || !f || F.a !== f.a || F.b !== f.b;
+  if (changed) sentAction = false;
+  F = f;
+  if (f) {
+    if (f.seq !== seq) { seq = f.seq; sentAction = false; }
+    if (f.fx && f.fx.seq !== fxSeq) { fxSeq = f.fx.seq; if (Date.now() - fxSeq < 8000) showFx(f.fx.name, /Alt|Sonic|AM|Hazard/.test(f.fx.name)); }
+    if (f.box && f.box.seq !== boxSeq) { boxSeq = f.box.seq; if (Date.now() - boxSeq < 8000) startDodge(f.box.side); }
   }
   render();
 }
-function render(){
-  const hud=$('hud'); hud.textContent='';
-  if(F)[F.a,F.b].forEach((n,i)=>{
-    const d=document.createElement('div');
-    d.className='fighter'+(F.turn===i&&!F.winner?' turn':'');
-    d.innerHTML='<b></b><div class="bar"><div></div></div><span></span>';
-    d.querySelector('b').textContent=(F.turn===i?'❤ ':'')+n+(F.players&&F.players[i]?` (${F.players[i]})`:'');
-    d.querySelector('.bar div').style.width=100*F.hp[i]/F.max+'%';
-    d.querySelector('span').textContent=`HP ${F.hp[i]}/${F.max}`;
-    hud.append(d);
-  });
-  $('phase').textContent=F?`${F.phase}${F.locked?' · modo espectador':side<0?` · ${name}: spectator`:` · ${name}: fighter (${[F.a,F.b][side]})`}`:'';
-  let t=`* Aguardando comando do Admin (${ROOM_ID})`;
-  if(online&&F) t=F.winner?`* ${F.winner} VENCEU!`:F.log+(F.locked?`\n* Aguardando comando do Admin (${ROOM_ID})`:sent?'\n* Pedido enviado. Aguardando o Admin...':'');
-  if(online&&side<0) t+='\n* Você é espectador. Aguardando atribuição do Admin.';
-  $('dialog').textContent=t;
-  const ok=online&&F&&!F.locked&&!F.winner&&!sent&&side===F.turn;
-  document.querySelectorAll('[data-a]').forEach(b=>b.disabled=!ok);
+
+/* ==================== ACTIONS ==================== */
+function sendAction(action) {
+  if (!online || !conn || !conn.open || !F || F.locked || F.winner || side < 0) return;
+  conn.send({ type: 'action', action, side, id: F.id });
+  sentAction = true;
+  render();
 }
-function request(action,extra){
-  if(!online||!conn||!conn.open||!F||F.locked||F.winner||side<0)return;
-  conn.send({type:'action',action,side,id:F.id,...extra});
-}
-document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
-  if(side!==F.turn)return;
-  request(b.dataset.a); sent=true; render();
+
+$('[data-action]').forEach(btn => {
+  btn.onclick = () => { if (side === F?.turn) sendAction(btn.dataset.action); };
 });
 
-function effect(name){
-  $('fx').textContent=name; $('fx').hidden=false;
-  if(/Alt|Sonic|AM|Hazard/.test(name)){document.body.classList.remove('glitch');void document.body.offsetWidth;document.body.classList.add('glitch')}
-  setTimeout(()=>$('fx').hidden=true,1300);
+/* ==================== DODGE MINI-GAME ==================== */
+function startDodge(target) {
+  Object.assign(dodgeBox, { on: true, target, x: 150, y: 100, shots: [], hits: 0, inv: 0, t: 0 });
+  cv.hidden = false;
+  cv.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  requestAnimationFrame(dodgeLoop);
 }
 
-const cv=$('cv'),cx=cv.getContext('2d'),keys={},box={on:false};
-function startBox(target){
-  Object.assign(box,{on:true,target,x:150,y:100,shots:[],hits:0,inv:0,t:0});
-  cv.hidden=false; cv.scrollIntoView({block:'nearest'});
-  requestAnimationFrame(loop);
-}
-function loop(){
-  if(!box.on)return;
-  const mine=side===box.target;
-  if(++box.t%14===0){
-    const x=Math.random()*300;
-    box.shots.push({x,y:0,vx:(box.x-x)/90,vy:2.2});
+function dodgeLoop() {
+  if (!dodgeBox.on) return;
+  const isMine = side === dodgeBox.target;
+
+  if (++dodgeBox.t % 14 === 0) {
+    const x = Math.random() * 300;
+    dodgeBox.shots.push({ x, y: 0, vx: (dodgeBox.x - x) / 90, vy: 2.2 });
   }
-  if(mine){
-    box.x=Math.max(6,Math.min(294,box.x+3*((keys.ArrowRight||0)-(keys.ArrowLeft||0))));
-    box.y=Math.max(6,Math.min(194,box.y+3*((keys.ArrowDown||0)-(keys.ArrowUp||0))));
+
+  if (isMine) {
+    dodgeBox.x = Math.max(6, Math.min(294, dodgeBox.x + 3 * ((keys.ArrowRight || 0) - (keys.ArrowLeft || 0))));
+    dodgeBox.y = Math.max(6, Math.min(194, dodgeBox.y + 3 * ((keys.ArrowDown || 0) - (keys.ArrowUp || 0))));
   }
-  cx.clearRect(0,0,300,200);
-  cx.fillStyle='#fff';
-  box.shots.forEach(s=>{
-    s.x+=s.vx; s.y+=s.vy; cx.fillRect(s.x-4,s.y-4,8,8);
-    if(mine&&box.t>box.inv&&Math.hypot(s.x-box.x,s.y-box.y)<9){box.hits++;box.inv=box.t+45}
+
+  cx.clearRect(0, 0, 300, 200);
+  cx.fillStyle = '#fff';
+  dodgeBox.shots.forEach(s => {
+    s.x += s.vx; s.y += s.vy; cx.fillRect(s.x - 4, s.y - 4, 8, 8);
+    if (isMine && dodgeBox.t > dodgeBox.inv && Math.hypot(s.x - dodgeBox.x, s.y - dodgeBox.y) < 9) { dodgeBox.hits++; dodgeBox.inv = dodgeBox.t + 45; }
   });
-  if(mine){cx.fillStyle=box.t<box.inv?'#700':'#f00';cx.font='18px serif';cx.fillText('❤',box.x-8,box.y+6)}
-  cx.fillStyle='#ff0';cx.font='13px monospace';
-  cx.fillText(mine?`Desvie! Acertos: ${box.hits}`:'Assistindo o desvio',8,16);
-  if(box.t<360) return requestAnimationFrame(loop);
-  box.on=false; cv.hidden=true;
-  if(mine) request('DODGE',{hits:box.hits});
+
+  if (isMine) {
+    cx.fillStyle = dodgeBox.t < dodgeBox.inv ? '#700' : '#f00';
+    cx.font = '18px serif'; cx.fillText('❤', dodgeBox.x - 8, dodgeBox.y + 6);
+  }
+
+  cx.fillStyle = var('--gold', '#ffd23f');
+  cx.font = '13px monospace';
+  cx.fillText(isMine ? `Desvie! Acertos: ${dodgeBox.hits}` : 'Assistindo o desvio', 8, 16);
+
+  if (dodgeBox.t < 360) return requestAnimationFrame(dodgeLoop);
+
+  dodgeBox.on = false; cv.hidden = true;
+  if (isMine) sendAction('DODGE', { hits: dodgeBox.hits });
 }
-addEventListener('keydown',e=>{if(e.key.startsWith('Arrow')&&box.on){keys[e.key]=1;e.preventDefault()}});
-addEventListener('keyup',e=>keys[e.key]=0);
-function drag(e){
-  if(!box.on||side!==box.target||!(e.buttons||e.type==='pointerdown'))return;
-  const r=cv.getBoundingClientRect();
-  box.x=(e.clientX-r.left)*300/r.width; box.y=(e.clientY-r.top)*200/r.height;
+
+function sendAction(action, extra) {
+  if (!online || !conn || !conn.open || !F || F.locked || F.winner || side < 0) return;
+  conn.send({ type: 'action', action, side, id: F.id, ...extra });
+  sentAction = true;
+  render();
 }
-cv.onpointerdown=cv.onpointermove=drag;
+
+addEventListener('keydown', e => { if (e.key.startsWith('Arrow') && dodgeBox.on) { keys[e.key] = 1; e.preventDefault(); } });
+addEventListener('keyup', e => { keys[e.key] = 0; });
+
+function drag(e) {
+  if (!dodgeBox.on || side !== dodgeBox.target || !(e.buttons || e.type === 'pointerdown')) return;
+  const r = cv.getBoundingClientRect();
+  dodgeBox.x = (e.clientX - r.left) * 300 / r.width;
+  dodgeBox.y = (e.clientY - r.top) * 200 / r.height;
+}
+cv.onpointerdown = cv.onpointermove = drag;
+
+/* ==================== RENAME MODAL ==================== */
+function openRenameModal() { $('renameModal').classList.add('visible'); $('nickInput').focus(); }
+function closeRenameModal() { $('renameModal').classList.remove('visible'); }
+function confirmRename() {
+  const n = $('nickInput').value.trim().slice(0, 20);
+  if (!n) return $('nickInput').focus();
+  name = n;
+  try { localStorage.setItem('aa_nome', name); } catch (e) {}
+  closeRenameModal();
+  hello();
+  render();
+  showToast('Nome atualizado: ' + name, 'success');
+}
+$('nickInput').onkeydown = e => { if (e.key === 'Enter') confirmRename(); };
+
+/* ==================== HEARTBEAT ==================== */
+heartbeatTimer = setInterval(() => { if (conn && conn.open) conn.send({ type: 'ping' }); }, 4000);
+setInterval(() => { if (!reconnectTimer && Date.now() - lastPing > 12000) lost(); }, 3000);
+
+/* ==================== INIT ==================== */
+$('roomBadge').textContent = 'Sala: ' + ROOM_ID;
+if (name) { $('renameModal').classList.remove('visible'); hello(); }
+else { $('renameModal').classList.add('visible'); }
 connect();
+
+addEventListener('beforeunload', () => { if (peer) peer.destroy(); });
+
+// Prevent zoom on input focus on iOS
+addEventListener('touchstart', () => {}, { passive: true });
 </script>
 </body>
 </html>
